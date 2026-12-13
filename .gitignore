@@ -32,3 +32,8 @@ train_pcb.py
 # GUI 生成的划分目录
 gui_split/
 **/gui_split/
+
+# 编辑器本地配置
+.vscode/
+# 误建的错误嵌套目录
+Users/
