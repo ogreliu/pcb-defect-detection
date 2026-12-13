@@ -28,3 +28,7 @@ train_pcb.py
 
 # 例外：保留训练好的最佳权重（19MB，便于直接使用）
 !runs/detect/pcb/weights/best.pt
+
+# GUI 生成的划分目录
+gui_split/
+**/gui_split/
