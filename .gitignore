@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 数据集（体积大，另有独立仓库 deeppcb-yolo）
+datasets/
+
+# 模型权重文件（体积大，不入库；仅保留训练曲线与指标）
+*.pt
+*.onnx
+*.engine
+*.mlpackage
+*.coreml
+
+# 训练输出中体积大的可视化/样本图
+runs/**/train_batch*.jpg
+runs/**/val_batch*.jpg
+runs/**/*.cache
+
+# 日志（单次运行产物，可按需保留）
+train.log
+train_pcb.py
