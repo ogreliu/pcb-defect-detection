@@ -25,3 +25,6 @@ runs/**/*.cache
 # 日志（单次运行产物，可按需保留）
 train.log
 train_pcb.py
+
+# 例外：保留训练好的最佳权重（19MB，便于直接使用）
+!runs/detect/pcb/weights/best.pt
