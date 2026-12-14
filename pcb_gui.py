@@ -395,6 +395,8 @@ class PCBTrainerGUI:
             import shutil
 
             import torch
+            from gpu_utils import limit_gpu_memory
+            limit_gpu_memory()
             from ultralytics import YOLO, settings
 
             runs_dir = BASE_DIR / "runs"
@@ -678,6 +680,8 @@ class PCBTrainerGUI:
 
 
 def main():
+    from gpu_utils import limit_gpu_memory
+    limit_gpu_memory()  # 限制显存上限(默认10GB)
     root = tk.Tk()
     app = PCBTrainerGUI(root)
     app.log("欢迎使用 PCB 缺陷检测训练与评估界面")

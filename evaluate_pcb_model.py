@@ -81,6 +81,9 @@ def main(argv=None) -> None:
     parser.add_argument("--save-json", action="store_true", help="保存详细逐图统计到 JSON")
     args = parser.parse_args(argv)
 
+    from gpu_utils import limit_gpu_memory
+    limit_gpu_memory()  # 限制显存上限(默认10GB)
+
     import cv2
     from ultralytics import YOLO
 

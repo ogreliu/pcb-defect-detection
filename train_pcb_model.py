@@ -241,6 +241,8 @@ def parse_args(argv=None):
 
 
 def main(argv=None) -> None:
+    from gpu_utils import limit_gpu_memory
+    limit_gpu_memory()  # 限制显存上限(默认10GB)
     args = parse_args(argv)
 
     print("=" * 60)
