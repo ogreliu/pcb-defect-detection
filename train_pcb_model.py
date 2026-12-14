@@ -229,7 +229,7 @@ def parse_args(argv=None):
     parser.add_argument("--epochs", type=int, default=60, help="训练轮数（默认 60）")
     parser.add_argument("--imgsz", type=int, default=640, help="输入图像尺寸（默认 640）")
     parser.add_argument("--batch", type=int, default=16, help="批大小（默认 16）")
-    parser.add_argument("--device", default="mps", help="计算设备：mps / cpu / 0（默认 mps）")
+    parser.add_argument("--device", default="0", help="计算设备：0 / cpu / mps（默认 0=CUDA GPU）")
     parser.add_argument("--name", default="pcb", help="训练运行名称（默认 pcb）")
     parser.add_argument("--seed", type=int, default=42, help="随机种子（默认 42）")
     parser.add_argument("--patience", type=int, default=20, help="早停耐心值（默认 20）")

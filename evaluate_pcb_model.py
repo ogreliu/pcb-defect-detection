@@ -76,7 +76,7 @@ def main(argv=None) -> None:
     )
     parser.add_argument("--conf", type=float, default=0.25, help="置信度阈值（默认 0.25）")
     parser.add_argument("--iou", type=float, default=0.5, help="匹配 IoU 阈值（默认 0.5）")
-    parser.add_argument("--device", default="mps", help="设备（默认 mps）")
+    parser.add_argument("--device", default="0", help="设备：0 / cpu / mps（默认 0=CUDA GPU）")
     parser.add_argument("--split", default="val", help="评估用的子集：val 或 train（默认 val）")
     parser.add_argument("--save-json", action="store_true", help="保存详细逐图统计到 JSON")
     args = parser.parse_args(argv)

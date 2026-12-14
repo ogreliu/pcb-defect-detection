@@ -56,7 +56,7 @@ class PCBTrainerGUI:
         self.epochs_var = tk.IntVar(value=60)
         self.imgsz_var = tk.IntVar(value=640)
         self.batch_var = tk.IntVar(value=16)
-        self.device_var = tk.StringVar(value="mps")
+        self.device_var = tk.StringVar(value="0")
         self.val_ratio_var = tk.DoubleVar(value=0.2)
         self.seed_var = tk.IntVar(value=42)
         self.name_var = tk.StringVar(value="pcb")
@@ -115,7 +115,7 @@ class PCBTrainerGUI:
         self._param_row(train_box, 3, "批大小：", ttk.Spinbox(
             train_box, from_=1, to=128, textvariable=self.batch_var, width=16))
         self._param_row(train_box, 4, "设备：", ttk.Combobox(
-            train_box, textvariable=self.device_var, width=16, values=["mps", "cpu", "0"]))
+            train_box, textvariable=self.device_var, width=16, values=["0", "cpu", "mps"]))
         self._param_row(train_box, 5, "验证集占比：", ttk.Spinbox(
             train_box, from_=0.05, to=0.5, increment=0.05, textvariable=self.val_ratio_var, width=16))
         self._param_row(train_box, 6, "随机种子：", ttk.Spinbox(
