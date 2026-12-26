@@ -1,7 +1,7 @@
 task: detect
 mode: train
 model: yolo11s.pt
-data: /Users/ogreliu/vscodeproject/PCBautocheck/datasets/deeppcb_converted/yolo/data_split.yaml
+data: /Users/ogreliu/vscodeproject/PCBautocheck/datasets/deeppcb_converted/yolo/gui_split/data.yaml
 epochs: 60
 time: null
 patience: 20
