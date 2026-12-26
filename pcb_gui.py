@@ -57,6 +57,9 @@ class PCBTrainerGUI:
         self.imgsz_var = tk.IntVar(value=640)
         self.batch_var = tk.IntVar(value=16)
         self.device_var = tk.StringVar(value="mps")
+        # 算力来源：本机 / 服务器（GPU）
+        self.compute_var = tk.StringVar(value="本机")
+        self.remote_status_var = tk.StringVar(value="")
         self.val_ratio_var = tk.DoubleVar(value=0.2)
         self.seed_var = tk.IntVar(value=42)
         self.name_var = tk.StringVar(value="pcb")
@@ -116,11 +119,23 @@ class PCBTrainerGUI:
             train_box, from_=1, to=128, textvariable=self.batch_var, width=16))
         self._param_row(train_box, 4, "设备：", ttk.Combobox(
             train_box, textvariable=self.device_var, width=16, values=["mps", "cpu", "0"]))
-        self._param_row(train_box, 5, "验证集占比：", ttk.Spinbox(
+
+        # 算力来源：本机（MPS/CPU） 或 服务器（GPU）
+        ttk.Label(train_box, text="算力来源：", anchor="w").grid(row=5, column=0, sticky="w", pady=3)
+        comp_frame = ttk.Frame(train_box)
+        comp_frame.grid(row=5, column=1, sticky="ew", pady=3)
+        ttk.Combobox(comp_frame, textvariable=self.compute_var, width=14, state="readonly",
+                     values=["本机", "服务器（GPU）"]).pack(side="left")
+        ttk.Button(comp_frame, text="检查服务器", command=self.check_remote,
+                   width=10).pack(side="left", padx=(6, 0))
+        ttk.Label(comp_frame, textvariable=self.remote_status_var,
+                  foreground="#1a6").pack(side="left", padx=(8, 0))
+
+        self._param_row(train_box, 6, "验证集占比：", ttk.Spinbox(
             train_box, from_=0.05, to=0.5, increment=0.05, textvariable=self.val_ratio_var, width=16))
-        self._param_row(train_box, 6, "随机种子：", ttk.Spinbox(
+        self._param_row(train_box, 7, "随机种子：", ttk.Spinbox(
             train_box, from_=0, to=99999, textvariable=self.seed_var, width=16))
-        self._param_row(train_box, 7, "运行名称：", ttk.Entry(
+        self._param_row(train_box, 8, "运行名称：", ttk.Entry(
             train_box, textvariable=self.name_var, width=18))
 
         eval_box = ttk.LabelFrame(mid, text=" 3. 评估参数 ", padding=10)
@@ -365,9 +380,6 @@ class PCBTrainerGUI:
         self.stop_flag.clear()
         self._set_running(True)
         self.set_status("训练中…")
-        self.log("\n" + "=" * 60)
-        self.log("开始训练")
-        self.log("=" * 60)
 
         params = dict(
             dataset=path,
@@ -386,8 +398,116 @@ class PCBTrainerGUI:
             conf=float(self.conf_var.get()),
             iou=float(self.iou_var.get()),
         )
-        self.worker = threading.Thread(target=self._train_worker, args=(params,), daemon=True)
+
+        use_remote = self.compute_var.get().startswith("服务器")
+        self.log("\n" + "=" * 60)
+        self.log("开始训练 —— 算力来源：%s" % ("服务器（GPU）" if use_remote else "本机"))
+        self.log("=" * 60)
+
+        target = self._remote_train_worker if use_remote else self._train_worker
+        self.worker = threading.Thread(target=target, args=(params,), daemon=True)
         self.worker.start()
+
+    # --------------------------------------------------------- 远程算力
+    def check_remote(self):
+        """检查服务器连通性与 GPU 可用性（不阻塞 UI）。"""
+        self.remote_status_var.set("检查中…")
+        threading.Thread(target=self._check_remote_worker, daemon=True).start()
+
+    def _check_remote_worker(self):
+        try:
+            import remote_train
+
+            ok, msg = remote_train.check_server()
+            self.log(f"[服务器] {'✅ ' if ok else '❌ '}{msg}")
+            self._ui(lambda: self.remote_status_var.set(
+                ("✅ " + msg.split("（")[0]) if ok else "❌ 不可用"))
+        except Exception as exc:  # noqa: BLE001
+            self.log(f"[服务器] 检查失败：{exc}")
+            self._ui(lambda: self.remote_status_var.set("❌ 检查失败"))
+
+    def _remote_train_worker(self, p: dict):
+        """在服务器 GPU 上训练：同步数据 → 远程训练 → 轮询日志 → 拉回权重。"""
+        try:
+            import remote_train
+
+            # 1) 检查服务器
+            self.log("[远程] 检查服务器与 GPU…")
+            ok, msg = remote_train.check_server()
+            self.log(f"[远程] {msg}")
+            if not ok:
+                raise RuntimeError("服务器 GPU 不可用，请检查连接后重试")
+
+            # 2) 同步数据集
+            self.log(f"[远程] 同步数据集 {p['dataset']} → 服务器…")
+            remote_ds = remote_train.sync_dataset(
+                remote_train.load_conf()["SSH_HOST"], p["dataset"], log=self.log)
+            self.log(f"[远程] 数据集已同步至：{remote_ds}")
+
+            if self.stop_flag.is_set():
+                raise RuntimeError("用户已停止")
+
+            # 3) 启动远程训练（后台，脱离 SSH 会话）
+            self.log("[远程] 在服务器后台启动训练…")
+            ok, log_path = remote_train.start_remote_training(
+                remote_train.load_conf()["SSH_HOST"], remote_ds,
+                model=p["model"], epochs=p["epochs"], imgsz=p["imgsz"],
+                batch=p["batch"], name=p["name"], seed=p["seed"],
+                val_ratio=p["val_ratio"], log=self.log,
+            )
+            if not ok:
+                raise RuntimeError("远程训练启动失败，详见日志")
+
+            self.log(f"[远程] 训练已启动，日志：{log_path or '(未知)'}")
+            self.log("[远程] 正在跟踪训练进度…")
+
+            # 4) 轮询远程日志
+            host = remote_train.load_conf()["SSH_HOST"]
+            seen = 0
+            idle = 0
+            while True:
+                if self.stop_flag.is_set():
+                    self.log("[远程] 收到停止请求，正在停止服务器训练…")
+                    remote_train.stop_remote_training(host)
+                    return
+                tail = remote_train.ssh_tail_log(host, log_path, lines=20) if log_path else ""
+                if tail:
+                    lines = tail.splitlines()
+                    # 只输出新的行（粗略以行数增长判断）
+                    if len(lines) > seen:
+                        for line in lines[seen:]:
+                            self.log(line)
+                        seen = len(lines)
+                        idle = 0
+                    else:
+                        idle += 1
+                # 检查是否已结束
+                code, out = remote_train.run_ssh(
+                    host, f'powershell -c "Get-Process python* -ErrorAction SilentlyContinue '
+                          f'| Where-Object {{$_.Path -like \'*pcb-defect-detection*\'}} '
+                          f'| Measure-Object | Select-Object -ExpandProperty Count"', timeout=60)
+                running = out.strip().splitlines()[-1].strip() if out.strip() else "0"
+                if running in ("0", ""):
+                    self.log("[远程] 训练进程已结束")
+                    break
+                time.sleep(10)
+
+            # 5) 拉回权重
+            self.log("[远程] 拉回训练结果…")
+            local_best = BASE_DIR / "runs" / "detect" / p["name"] / "weights" / "best.pt"
+            remote_best = f"{remote_train.load_conf()['REMOTE_HOME']}/runs/detect/{p['name']}/weights/best.pt"
+            code, out = remote_train.pull_result(host, remote_best, local_best)
+            if code == 0:
+                self.current_weights = local_best
+                self.log(f"[远程] 已拉回最佳权重：{local_best}")
+            else:
+                self.log(f"[远程] 拉回权重失败：{out[:200]}")
+
+            self._ui(lambda: self.set_status("远程训练完成"))
+        except Exception as exc:  # noqa: BLE001
+            self.log(f"[错误] 远程训练失败：{exc}")
+        finally:
+            self._ui(self._finish_task)
 
     def _train_worker(self, p: dict):
         try:

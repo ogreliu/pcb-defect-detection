@@ -52,6 +52,36 @@ CLASS_NAMES = ["open", "short", "mousebite", "spur", "copper", "pin-hole"]
 IMG_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 
 
+def set_dataset_dir(dataset_dir) -> None:
+    """覆盖数据集目录（--dataset 参数），并重新绑定相关全局路径。"""
+    global DATASET_DIR, IMG_DIR, LBL_DIR, SPLIT_DIR, DATA_YAML, TRAIN_YAML
+    DATASET_DIR = Path(dataset_dir).expanduser().resolve()
+    IMG_DIR = DATASET_DIR / "images"
+    LBL_DIR = DATASET_DIR / "labels"
+    SPLIT_DIR = DATASET_DIR / "split"
+    DATA_YAML = DATASET_DIR / "data_split.yaml"
+    TRAIN_YAML = DATASET_DIR / "data.yaml"
+
+
+def load_class_names(dataset_dir: Path) -> list[str]:
+    """从数据集 data.yaml 读取类别名（读不到则回落到默认 CLASS_NAMES）。"""
+    yaml_path = dataset_dir / "data.yaml"
+    if not yaml_path.exists():
+        return list(CLASS_NAMES)
+    try:
+        import yaml  # type: ignore
+
+        data = yaml.safe_load(yaml_path.read_text(encoding="utf-8")) or {}
+        names = data.get("names", [])
+        if isinstance(names, dict):
+            names = [names[k] for k in sorted(names)]
+        if names:
+            return [str(n) for n in names]
+    except Exception:
+        pass
+    return list(CLASS_NAMES)
+
+
 # ----------------------------------------------------------------------------
 # 1. 数据集检查
 # ----------------------------------------------------------------------------
@@ -120,14 +150,15 @@ def materialize_split(train: list[str], val: list[str]) -> None:
 # ----------------------------------------------------------------------------
 # 3. 生成 data.yaml
 # ----------------------------------------------------------------------------
-def write_data_yaml() -> Path:
+def write_data_yaml(class_names: list[str] | None = None) -> Path:
     """生成 ultralytics 训练所需的 data.yaml。"""
-    names_str = "[" + ", ".join(f"'{n}'" for n in CLASS_NAMES) + "]"
+    names = class_names or CLASS_NAMES
+    names_str = "[" + ", ".join(f"'{n}'" for n in names) + "]"
     content = (
         f"path: {SPLIT_DIR.resolve()}\n"
         "train: train/images\n"
         "val: val/images\n"
-        f"nc: {len(CLASS_NAMES)}\n"
+        f"nc: {len(names)}\n"
         f"names: {names_str}\n"
     )
     DATA_YAML.write_text(content, encoding="utf-8")
@@ -237,17 +268,25 @@ def parse_args(argv=None):
     parser.add_argument("--save-period", type=int, default=5, help="每 N 轮保存一次权重（默认 5）")
     parser.add_argument("--skip-split", action="store_true", help="跳过重新划分，直接使用已有 split 目录")
     parser.add_argument("--no-eval", action="store_true", help="训练后不执行验证评估")
+    parser.add_argument("--dataset", help="数据集目录（含 images/ 与 labels/）；默认用内置路径")
     return parser.parse_args(argv)
 
 
 def main(argv=None) -> None:
     args = parse_args(argv)
 
+    # 0. 数据集目录（--dataset 可覆盖）
+    if args.dataset:
+        set_dataset_dir(args.dataset)
+
     print("=" * 60)
     print("PCB 缺陷检测模型训练")
     print("=" * 60)
     print(f"项目目录 : {BASE_DIR}")
     print(f"数据集   : {DATASET_DIR}")
+
+    class_names = load_class_names(DATASET_DIR)
+    print(f"类别     : {class_names}")
 
     # 1. 检查数据集
     stems, anomalies = check_dataset(IMG_DIR, LBL_DIR)
@@ -260,7 +299,7 @@ def main(argv=None) -> None:
         materialize_split(train, val)
 
     # 3. 生成配置
-    data_yaml = write_data_yaml()
+    data_yaml = write_data_yaml(class_names)
 
     # 4. 训练
     model, _ = train_model(args, data_yaml)
