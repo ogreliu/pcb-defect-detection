@@ -78,6 +78,9 @@ def main(argv=None) -> None:
     parser.add_argument("--iou", type=float, default=0.5, help="匹配 IoU 阈值（默认 0.5）")
     parser.add_argument("--device", default="mps", help="设备（默认 mps）")
     parser.add_argument("--split", default="val", help="评估用的子集：val 或 train（默认 val）")
+    parser.add_argument("--images-dir", default=None,
+                        help="直接指定图片目录（配合 --labels-dir），覆盖 --split；用于全量评估")
+    parser.add_argument("--labels-dir", default=None, help="直接指定标注目录（配合 --images-dir）")
     parser.add_argument("--save-json", action="store_true", help="保存详细逐图统计到 JSON")
     args = parser.parse_args(argv)
 
@@ -88,10 +91,16 @@ def main(argv=None) -> None:
     if not weights.exists():
         raise SystemExit(f"[错误] 权重不存在：{weights}\n请先运行 train_pcb_model.py 训练模型。")
 
-    img_dir = SPLIT_DIR / args.split / "images"
-    lbl_dir = SPLIT_DIR / args.split / "labels"
+    if args.images_dir:
+        img_dir = Path(args.images_dir)
+        lbl_dir = Path(args.labels_dir) if args.labels_dir else (DATASET_DIR / "labels")
+    else:
+        img_dir = SPLIT_DIR / args.split / "images"
+        lbl_dir = SPLIT_DIR / args.split / "labels"
     if not img_dir.exists():
         raise SystemExit(f"[错误] 评估图片目录不存在：{img_dir}")
+    if not lbl_dir.exists():
+        raise SystemExit(f"[错误] 评估标注目录不存在：{lbl_dir}")
 
     print("=" * 64)
     print("PCB 缺陷检测 —— 逐框评估")

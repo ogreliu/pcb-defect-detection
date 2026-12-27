@@ -1,0 +1,39 @@
+{
+  "generated_at": "2026-12-27T20:49:50",
+  "project": "E:\\deepseeksoft\\pcb-defect-detection",
+  "epochs_done": 46,
+  "total_epochs": 100,
+  "early_stopped": true,
+  "exit_code": 0,
+  "best_epoch": 26,
+  "best": {
+    "epoch": 26,
+    "mAP50": 0.9774,
+    "mAP50_95": 0.72441,
+    "precision": 0.9778,
+    "recall": 0.9385,
+    "fitness": 0.7497090000000001
+  },
+  "last": {
+    "epoch": 46,
+    "mAP50": 0.89428,
+    "mAP50_95": 0.28783,
+    "precision": 0.91679,
+    "recall": 0.87864,
+    "fitness": 0.348475
+  },
+  "weights": {
+    "best.pt": {
+      "path": "E:\\deepseeksoft\\pcb-defect-detection\\runs\\detect\\pcb\\weights\\best.pt",
+      "exists": true,
+      "sizeMB": 18.3,
+      "mtime": "2026-12-27 20:32:32"
+    },
+    "last.pt": {
+      "path": "E:\\deepseeksoft\\pcb-defect-detection\\runs\\detect\\pcb\\weights\\last.pt",
+      "exists": true,
+      "sizeMB": 18.3,
+      "mtime": "2026-12-27 20:32:32"
+    }
+  }
+}
